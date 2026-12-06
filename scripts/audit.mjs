@@ -12,17 +12,8 @@
 // its entry, the exception has done its time.
 import { spawnSync } from 'node:child_process';
 
-const ACCEPTED = [
-  {
-    id: 'GHSA-fc5q-39xc-vjpf',
-    package: 'picomatch',
-    reviewed: '2026-11-18',
-    reason:
-      'ReDoS on crafted glob patterns. Reaches us through tinyglobby (tsup, vitest, ' +
-      'typescript-eslint), which only matches the patterns of our own config files. ' +
-      'Every release is affected (<= 4.0.7, the latest): there is nothing to upgrade to.',
-  },
-];
+// Each entry: { id: 'GHSA-…', package, reviewed: 'YYYY-MM-DD', reason }.
+const ACCEPTED = [];
 
 function audit(extraArgs) {
   const args = ['audit', '--json', ...extraArgs];
