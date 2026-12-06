@@ -6,12 +6,14 @@ import {
   verifyWebhookSignature,
   type FetchFn,
   type ListFilters,
+  type OperatorInfo,
   type Payment,
   type PaymentCreateParams,
   type PaymentLink,
   type PaymentLinkList,
   type PaymentLinkPaymentList,
   type PaymentList,
+  type PaymentMode,
   type PaymentStatus,
   type ReasonCode,
   type Transfer,
@@ -43,6 +45,39 @@ describe('public types', () => {
     expectTypeOf(client.payments.create)
       .parameter(0)
       .toEqualTypeOf<PaymentCreateParams>();
+  });
+
+  it('payments.create takes mode: otp | qr, and the Payment carries the QR fields', () => {
+    const qr = () =>
+      client.payments.create(
+        {
+          operator: 'ORANGE',
+          phone_number: '771234567',
+          amount: 5000,
+          mode: 'qr',
+          order: { id: 'O-2' },
+        },
+        { country: 'sn' },
+      );
+    expectTypeOf(qr).returns.resolves.toEqualTypeOf<Payment>();
+    expectTypeOf<PaymentCreateParams['mode']>().toEqualTypeOf<PaymentMode | undefined>();
+    expectTypeOf<PaymentMode>().toEqualTypeOf<'otp' | 'qr'>();
+
+    // @ts-expect-error — only 'otp' and 'qr' exist.
+    const wrongMode: PaymentCreateParams['mode'] = 'ussd';
+    void wrongMode;
+
+    expectTypeOf<Payment['qrCode']>().toEqualTypeOf<string | null>();
+    expectTypeOf<Payment['deepLinks']>().toEqualTypeOf<Record<string, string> | null>();
+    expectTypeOf<Payment['expiresAt']>().toEqualTypeOf<string | null>();
+    expectTypeOf<'qr'>().toMatchTypeOf<Payment['mode']>();
+    expectTypeOf<null>().toMatchTypeOf<Payment['mode']>();
+    expectTypeOf<OperatorInfo['modes']>().toEqualTypeOf<
+      (PaymentMode | (string & {}))[] | undefined
+    >();
+    expectTypeOf<OperatorInfo['default_mode']>().toEqualTypeOf<
+      PaymentMode | (string & {}) | undefined
+    >();
   });
 
   it('payment-link fields are not accepted by payments.create', () => {

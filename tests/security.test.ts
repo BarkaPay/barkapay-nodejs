@@ -90,7 +90,7 @@ describe('the API key never leaks', () => {
     const { barkapay } = client();
 
     expect(`${inspect(barkapay)}`).toBe(
-      'BarkaPay {"sdk":"barkapay","version":"2.0.0","baseUrl":"https://hub.barkapay.com","country":"bf","credentials":"[redacted]"}',
+      'BarkaPay {"sdk":"barkapay","version":"2.1.0","baseUrl":"https://hub.barkapay.com","country":"bf","credentials":"[redacted]"}',
     );
     expect(String(barkapay)).not.toContain(SECRET);
   });

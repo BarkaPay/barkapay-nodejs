@@ -78,6 +78,26 @@ export function coerceStrArray(
     : null;
 }
 
+/**
+ * A JSON object of strings (`deep_links`): entries whose value is not a string
+ * are dropped, unknown keys are kept. Null when absent or not an object.
+ */
+export function coerceStrRecord(
+  data: Record<string, unknown>,
+  key: string,
+): Record<string, string> | null {
+  const value = data[key];
+  if (!isRecord(value)) {
+    return null;
+  }
+  // fromEntries defines own properties: a "__proto__" key cannot touch the prototype.
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
 /** Decode a JSON object. Returns null for empty input or anything not an object. */
 export function decodeEnvelope(text: string): Record<string, unknown> | null {
   if (text.trim() === '') {

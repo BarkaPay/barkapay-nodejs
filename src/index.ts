@@ -72,6 +72,7 @@ export {
   type PaymentLinkUpdateParams,
   type PaymentList,
   type PaymentListParams,
+  type PaymentMode,
   type PaymentStatus,
   type PaymentWebhookEvent,
   type PingResult,
