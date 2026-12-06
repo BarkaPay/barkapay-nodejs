@@ -24,9 +24,15 @@ export class Payments {
    * up-front, `otp`. Branch on the returned `status` (`SUCCESSFUL`,
    * `AWAITING_OTP`, `PROCESSING_OPERATOR`…).
    *
+   * Optional `mode` (ORANGE in Sénégal): `'otp'` (the default) or `'qr'`. With
+   * `'qr'`, do not send `otp`: the payment comes back `PROCESSING_OPERATOR`
+   * with `qrCode`, `deepLinks` and `expiresAt`, and the verdict arrives by
+   * webhook.
+   *
    * Optional `return_url` / `cancel_url`: where an operator that redirects the
-   * payer (WAVE in Sénégal) sends them back. Only sent when given; validated
-   * by the API (422 `ValidationError`). The return is not a proof of payment.
+   * payer (WAVE, and ORANGE in `qr` mode, in Sénégal) sends them back. Only
+   * sent when given; validated by the API (422 `ValidationError`). The return
+   * is not a proof of payment.
    *
    * This is always a direct payment. For a hosted checkout page where the
    * payer chooses how to pay, use `paymentLinks.create`.

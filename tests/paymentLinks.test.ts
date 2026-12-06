@@ -379,5 +379,46 @@ describe('payments.create — always a direct payment', () => {
     const body = http.body();
     expect(body).not.toHaveProperty('return_url');
     expect(body).not.toHaveProperty('cancel_url');
+    expect(body).not.toHaveProperty('mode');
+  });
+
+  it('sends mode: qr and hydrates the QR code of the 202', async () => {
+    const { barkapay, http } = client([
+      ok(
+        {
+          payment: {
+            public_id: 'p-1',
+            status: 'PROCESSING_OPERATOR',
+            operator: 'ORANGE',
+            mode: 'qr',
+            qr_code: 'iVBORw0KGgo',
+            deep_links: { maxit: 'https://sugu.orange-sonatel.com/mp/q1' },
+            expires_at: '2026-12-06T10:15:00.000000Z',
+          },
+        },
+        undefined,
+        202,
+      ),
+    ]);
+
+    const payment = await barkapay.payments.create(
+      {
+        operator: 'ORANGE',
+        phone_number: '771234567',
+        amount: 5000,
+        mode: 'qr',
+        order: { id: 'ORDER-2', unique: true },
+      },
+      { country: 'sn' },
+    );
+
+    expect(http.lastCall?.url).toBe('https://hub.barkapay.com/sn/v1/payments');
+    expect(http.body()).toMatchObject({ operator: 'ORANGE', mode: 'qr' });
+    expect(http.body()).not.toHaveProperty('otp');
+    expect(payment.status).toBe('PROCESSING_OPERATOR');
+    expect(payment.mode).toBe('qr');
+    expect(payment.qrCode).toBe('iVBORw0KGgo');
+    expect(payment.deepLinks).toEqual({ maxit: 'https://sugu.orange-sonatel.com/mp/q1' });
+    expect(payment.expiresAt).toBe('2026-12-06T10:15:00.000000Z');
   });
 });

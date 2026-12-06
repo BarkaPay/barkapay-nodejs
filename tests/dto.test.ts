@@ -59,9 +59,106 @@ describe('DTO hydration', () => {
       reasonCode: 'payer_refused',
       providerReason: 'Transaction annulée par le client',
       redirectUrl: null,
+      // Fields an older API version does not send: null, as before.
+      mode: null,
+      qrCode: null,
+      deepLinks: null,
+      expiresAt: null,
       createdAt: '2026-11-16T10:00:00.000000Z',
       raw,
     });
+  });
+
+  it('hydrates an ORANGE sn payment in qr mode', () => {
+    const payment = hydratePayment({
+      public_id: 'p',
+      operator: 'ORANGE',
+      country: 'SN',
+      status: 'PROCESSING_OPERATOR',
+      mode: 'qr',
+      provider_reference: 'dN41PfeaHDqWz5ZgIppY',
+      redirect_url: 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+      qr_code: 'iVBORw0KGgoAAAANSUhEUg',
+      deep_links: {
+        maxit: 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+        orange_money: 'https://om.example/pay/dN41PfeaHDqWz5ZgIppY',
+      },
+      expires_at: '2026-12-06T10:15:00.000000Z',
+    });
+
+    expect(payment.status).toBe('PROCESSING_OPERATOR');
+    expect(payment.mode).toBe('qr');
+    expect(payment.qrCode).toBe('iVBORw0KGgoAAAANSUhEUg');
+    expect(payment.deepLinks).toEqual({
+      maxit: 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+      orange_money: 'https://om.example/pay/dN41PfeaHDqWz5ZgIppY',
+    });
+    expect(payment.expiresAt).toBe('2026-12-06T10:15:00.000000Z');
+    expect(payment.redirectUrl).toBe(
+      'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+    );
+  });
+
+  it('hydrates an OTP payment with explicit null QR fields', () => {
+    const payment = hydratePayment({
+      public_id: 'p',
+      status: 'SUCCESSFUL',
+      mode: 'otp',
+      qr_code: null,
+      deep_links: null,
+      expires_at: null,
+    });
+    expect(payment.mode).toBe('otp');
+    expect(payment.qrCode).toBeNull();
+    expect(payment.deepLinks).toBeNull();
+    expect(payment.expiresAt).toBeNull();
+  });
+
+  it('never breaks on malformed deep_links', () => {
+    // Non-string values dropped, unknown keys kept.
+    const payment = hydratePayment({
+      public_id: 'p',
+      deep_links: {
+        maxit: 'https://a.example',
+        orange_money: null,
+        wallet: { nested: 'x' },
+        other: 42,
+        new_app: 'https://b.example',
+      },
+    });
+    expect(payment.deepLinks).toEqual({
+      maxit: 'https://a.example',
+      new_app: 'https://b.example',
+    });
+
+    // Not an object: null.
+    expect(
+      hydratePayment({ public_id: 'p', deep_links: 'https://a.example' }).deepLinks,
+    ).toBeNull();
+    expect(
+      hydratePayment({ public_id: 'p', deep_links: ['https://a.example'] }).deepLinks,
+    ).toBeNull();
+    expect(hydratePayment({ public_id: 'p', deep_links: 7 }).deepLinks).toBeNull();
+
+    // A "__proto__" key stays a plain entry.
+    const tricky = hydratePayment(
+      JSON.parse(
+        '{"public_id":"p","deep_links":{"__proto__":"https://c.example"}}',
+      ) as Record<string, unknown>,
+    );
+    expect(Object.getPrototypeOf(tricky.deepLinks)).toBe(Object.prototype);
+    expect(Object.keys(tricky.deepLinks ?? {})).toEqual(['__proto__']);
+
+    // Other QR fields of an unexpected type: null.
+    const odd = hydratePayment({
+      public_id: 'p',
+      mode: 1,
+      qr_code: ['x'],
+      expires_at: 1765016100,
+    });
+    expect(odd.mode).toBeNull();
+    expect(odd.qrCode).toBeNull();
+    expect(odd.expiresAt).toBeNull();
   });
 
   it('keeps unknown fields reachable through raw', () => {

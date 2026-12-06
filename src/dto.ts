@@ -26,6 +26,7 @@ import {
   coerceObject,
   coerceStr,
   coerceStrArray,
+  coerceStrRecord,
   isRecord,
 } from './util';
 
@@ -68,6 +69,10 @@ export function hydratePayment(data: Record<string, unknown>): Payment {
     reasonCode: coerceStr(data, 'reason_code'),
     providerReason: coerceStr(data, 'provider_reason'),
     redirectUrl: coerceStr(data, 'redirect_url'),
+    mode: coerceStr(data, 'mode'),
+    qrCode: coerceStr(data, 'qr_code'),
+    deepLinks: coerceStrRecord(data, 'deep_links'),
+    expiresAt: coerceStr(data, 'expires_at'),
     createdAt: coerceStr(data, 'created_at'),
     raw: data,
   };

@@ -95,12 +95,12 @@ console.log(page.data.length, page.meta?.total);
 
 What happens next depends on the operator — **always branch on `status`**:
 
-| `status`                          | Meaning                                                      | What to do                          |
-| --------------------------------- | ------------------------------------------------------------ | ----------------------------------- |
-| `SUCCESSFUL`                      | Paid.                                                        | Deliver.                            |
-| `AWAITING_OTP`                    | The payer received a code by SMS.                            | Ask for it, then call `confirmOtp`. |
-| `PROCESSING_OPERATOR`             | The payer is approving on their phone (or on `redirectUrl`). | Wait for the webhook.               |
-| `FAILED` / `EXPIRED` / `CANCELED` | Final, not paid.                                             | See `reasonCode`.                   |
+| `status`                          | Meaning                                                                         | What to do                          |
+| --------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| `SUCCESSFUL`                      | Paid.                                                                           | Deliver.                            |
+| `AWAITING_OTP`                    | The payer received a code by SMS.                                               | Ask for it, then call `confirmOtp`. |
+| `PROCESSING_OPERATOR`             | The payer is approving on their phone (or on `redirectUrl`, or scans `qrCode`). | Wait for the webhook.               |
+| `FAILED` / `EXPIRED` / `CANCELED` | Final, not paid.                                                                | See `reasonCode`.                   |
 
 ```ts
 // OTP step, for operators that send the code after creation
@@ -111,7 +111,8 @@ await barkapay.payments.resendOtp(publicId); // the payer did not get the SMS
 ```
 
 `barkapay.operators.info()` tells you, per operator, whether an OTP is required
-(`otp_required`), the amount bounds and the instructions to show the payer.
+(`otp_required`), the amount bounds, the instructions to show the payer and, for
+ORANGE in Sénégal, the payment `modes` it offers.
 
 A payment the operator or the payer **refuses** rejects with `PaymentFailedError`;
 the refused payment is on the error:
@@ -142,9 +143,9 @@ and `from_date` **with** `to_date` (a date range needs both ends).
 
 ### Sending the payer back to your site
 
-With an operator that redirects the payer (WAVE in Sénégal today), pass
-`return_url` and, optionally, `cancel_url` to choose where the payer lands
-afterwards. Other operators accept and ignore them.
+With an operator that redirects the payer (in Sénégal: WAVE, and ORANGE in
+`qr` mode), pass `return_url` and, optionally, `cancel_url` to choose where the
+payer lands afterwards. Other operators accept and ignore them.
 
 ```ts
 const wave = await barkapay.payments.create(
@@ -173,6 +174,53 @@ console.log(wave.redirectUrl); // send the payer there
 > **The payer coming back is not a proof of payment.** Anyone can open that URL.
 > Fulfil the order on the webhook, or after `barkapay.payments.get(paymentId)`
 > says `SUCCESSFUL`.
+
+### Orange Money Sénégal by QR code
+
+With ORANGE in Sénégal, pass `mode: 'qr'` when the payer should not have to
+generate and type a one-time code: the API returns a QR code to scan with Max It
+or Orange Money, and links that open those apps on a phone. Without `mode` (or
+with `'otp'`), nothing changes: the payer's code goes in `otp` and the payment
+settles in the response.
+
+```ts
+const qrPayment = await barkapay.payments.create(
+  {
+    operator: 'ORANGE',
+    phone_number: payerPhone, // still required; any Orange Money account can pay the QR code
+    amount: 5000,
+    mode: 'qr', // and no `otp` in this mode (422)
+    order: { id: orderId, unique: true },
+    return_url: 'https://shop.example/thanks?cart=42', // where Orange sends the payer back
+  },
+  { country: 'sn' },
+);
+
+// Nothing is paid yet: qrPayment.status is 'PROCESSING_OPERATOR'.
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+// On a computer, show the QR code (a PNG in base64, without the data: prefix).
+const qrImage = `<img src="data:image/png;base64,${escapeHtml(qrPayment.qrCode ?? '')}" alt="Scan with Max It or Orange Money">`;
+
+// On a phone, put a link behind a button instead.
+const appLink = qrPayment.deepLinks?.maxit ?? qrPayment.redirectUrl;
+const payButton =
+  appLink === null ? '' : `<a href="${escapeHtml(appLink)}">Pay with Orange Money</a>`;
+
+// The QR code can be paid until qrPayment.expiresAt (ISO 8601, UTC).
+console.log(qrImage, payButton, qrPayment.expiresAt);
+```
+
+- The verdict arrives by [webhook](#webhooks): `payment` + `SUCCESSFUL` (fulfil
+  the order), `EXPIRED` (nobody paid before `expiresAt`) or `FAILED` (Orange
+  refused every attempt). You can also poll `barkapay.payments.get(publicId)`.
+- `deepLinks` keeps the keys the API sends (`maxit`, `orange_money` today; one
+  may be missing). `redirectUrl` holds the Max It link too.
+- `mode`, `qrCode`, `deepLinks` and `expiresAt` are `null` for every other
+  payment.
+- `operators.info({ country: 'sn' })` lists `modes` (`['otp', 'qr']`) and
+  `default_mode` (`'otp'`) for ORANGE; any other operator answers 422 on `mode`.
 
 ## Payment links
 

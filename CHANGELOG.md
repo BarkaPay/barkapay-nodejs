@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
+Backward compatible with 2.0.0: nothing was renamed or removed, and an
+integration that does not use the new parameter sends exactly the same requests
+as before.
+
+### Added
+
+- **Orange Money Sénégal by QR code.** `PaymentCreateParams` gains the optional
+  `mode` of ORANGE in Sénégal, typed `PaymentMode` (`'otp' | 'qr'`): `'otp'` is
+  the default and changes nothing; with `'qr'` the payer does not type a code —
+  the payment comes back `PROCESSING_OPERATOR` with a QR code to scan with Max
+  It or Orange Money, and links that open those apps on a phone; the verdict
+  arrives by webhook (`SUCCESSFUL`, `FAILED` or `EXPIRED`). Do not send `otp`
+  with `'qr'` (422). See "Orange Money Sénégal by QR code" in the README.
+- `Payment` gains four nullable fields, read from the API's `mode`, `qr_code`,
+  `deep_links` and `expires_at`: `mode`, `qrCode` (PNG in base64, to display as
+  `data:image/png;base64,…`), `deepLinks` (`Record<string, string>` keyed as
+  the API sends them — `maxit`, `orange_money` — unknown keys kept, non-string
+  values dropped) and `expiresAt` (when the QR code stops being payable). They
+  are `null` for every other payment, and on responses of an API that does not
+  send them.
+- `OperatorInfo` types the `modes` and `default_mode` keys returned by
+  `operators.info()` for ORANGE in Sénégal.
+
 ## [2.0.0] - 2026-11-18
 
 The SDK takes its final name. 2.0 is a pure rename of 1.1.0: same resources,
@@ -185,7 +210,8 @@ stricter on purpose.
 - Zero runtime dependencies: global `fetch` + `node:crypto`, automatic retries on
   429/503/network. Dual ESM + CJS + type-definition build.
 
-[Unreleased]: https://github.com/BarkaPay/barkapay-nodejs/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/BarkaPay/barkapay-nodejs/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/BarkaPay/barkapay-nodejs/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/BarkaPay/barkapay-nodejs/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/BarkaPay/barkapay-nodejs/compare/f8c3be6...v1.1.0
 [1.0.0]: https://www.npmjs.com/package/barkapay-payhub/v/1.0.0

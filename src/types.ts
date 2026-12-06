@@ -169,8 +169,26 @@ export interface Payment {
   reasonCode: ReasonCode | null;
   /** The operator's own sentence, for support/debugging — not contractual. */
   providerReason: string | null;
-  /** Page the payer must open to approve the payment (redirect-based operators such as Wave). */
+  /**
+   * Page the payer must open to approve the payment (redirect-based operators
+   * such as Wave; the Max It link of an ORANGE `sn` payment in `qr` mode).
+   */
   redirectUrl: string | null;
+  /** `'otp'` or `'qr'` for ORANGE in Sénégal; `null` for the other operators. */
+  mode: PaymentMode | (string & {}) | null;
+  /**
+   * QR code to show the payer (`qr` mode): a PNG image in base64, without the
+   * `data:` prefix — display it as `data:image/png;base64,${qrCode}`.
+   */
+  qrCode: string | null;
+  /**
+   * Links that open the payer's app on this payment (`qr` mode), keyed as the
+   * API sends them: `maxit`, `orange_money` (either may be missing, other keys
+   * may appear). Non-string values are dropped.
+   */
+  deepLinks: Record<string, string> | null;
+  /** When the QR code stops being payable (`qr` mode), ISO 8601 UTC. */
+  expiresAt: string | null;
   createdAt: string | null;
   raw: Record<string, unknown>;
 }
@@ -428,6 +446,12 @@ export interface OrderParams {
   [key: string]: unknown;
 }
 
+/**
+ * How the payer authorises an ORANGE payment in Sénégal: `otp` (a code they
+ * generate and you send in `otp` — the default) or `qr` (a QR code / app link).
+ */
+export type PaymentMode = 'otp' | 'qr';
+
 export interface PaymentCreateParams {
   /** Upper-case operator code, e.g. `ORANGE`, `MOOV`, `MTN`, `WAVE` (see `operators.info()`). */
   operator: string;
@@ -443,7 +467,17 @@ export interface PaymentCreateParams {
    */
   otp?: string;
   /**
-   * Where an operator that redirects the payer (WAVE in Sénégal today) sends
+   * ORANGE in Sénégal only (see `modes` in `operators.info()`): `'otp'` (the
+   * default when absent) or `'qr'`. With `'qr'` the payer scans the returned
+   * `qrCode` with Max It or Orange Money, or opens one of its `deepLinks` on
+   * a phone; the payment comes back `PROCESSING_OPERATOR` and the verdict
+   * arrives by webhook. Do not send `otp` with `'qr'` (422). Any other
+   * operator answers 422 on `mode`.
+   */
+  mode?: PaymentMode;
+  /**
+   * Where an operator that redirects the payer (in Sénégal: WAVE, and ORANGE
+   * in `qr` mode) sends
    * them back after the payment; other operators accept and ignore it.
    * Absolute `https` URL, at most 2000 characters, without credentials or
    * `#fragment` — otherwise the API answers 422 (`ValidationError`,
@@ -607,6 +641,13 @@ export interface OperatorInfo {
   pay_delay?: number | null;
   min_amount?: number;
   max_amount?: number;
+  /**
+   * The ways to pay this operator offers, for `mode` in `payments.create()`
+   * (ORANGE in Sénégal: `['otp', 'qr']`). Absent for operators without modes.
+   */
+  modes?: (PaymentMode | (string & {}))[];
+  /** The mode used when `mode` is left out (`'otp'`); present together with `modes`. */
+  default_mode?: PaymentMode | (string & {});
   [key: string]: unknown;
 }
 
